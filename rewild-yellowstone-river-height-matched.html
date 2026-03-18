@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rewild Yellowstone</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#09130d;color:#e8f3e8;font-family:Inter,Arial,sans-serif}
+.app{height:100%;display:grid;grid-template-rows:56px 1fr 122px}
+.hud{display:flex;align-items:center;gap:14px;padding:0 18px;background:rgba(8,17,11,.96);border-bottom:1px solid rgba(255,255,255,.08)}
+.brand{font-size:18px;font-weight:800}.brand em{font-style:normal;color:#5fda73}
+.spacer{flex:1}
+.chip{display:flex;align-items:center;gap:8px;padding:0 14px;height:38px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:13px}
+.chip b{font-size:16px}
+button{height:38px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#e8f3e8;cursor:pointer;font-weight:600}
+button:hover{background:rgba(255,255,255,.08)}
+.run{background:rgba(44,128,54,.72);border-color:rgba(100,220,120,.28);color:#bff7c8}
+.arena{position:relative;overflow:hidden;margin-right:520px}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tokens{position:absolute;inset:0;z-index:5}
+.token{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
+.token.dragging{cursor:grabbing;z-index:20}
+.token svg{display:block}
+.remove{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:10px;font-weight:700;background:#cf3d30;color:#fff;border:2px solid #fff}
+.token:hover .remove{display:flex}
+.side-ui{position:absolute;top:14px;right:18px;width:360px;max-width:calc(100% - 560px);display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none;z-index:10}
+.yearbar,.narr{background:rgba(8,16,10,.9);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(8px)}
+.yearbar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:999px;opacity:0;transform:translateY(-8px);transition:.25s}
+.yearbar.on,.narr.on{opacity:1;transform:none}
+.dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.12)}
+.dot.on{background:#5fda73;box-shadow:0 0 10px rgba(95,218,115,.6);transform:scale(1.5)}
+.yl{font-size:11px;color:rgba(255,255,255,.42);font-weight:700}
+.narr{opacity:0;transform:translateY(-8px);transition:.25s;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45;max-width:360px;text-align:left}
+.place-tip{position:absolute;left:calc(50% - 260px);bottom:138px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:rgba(8,16,10,.88);border:1px solid rgba(255,255,255,.08);font-size:13px;backdrop-filter:blur(8px);z-index:10;max-width:calc(100% - 580px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock{display:flex;justify-content:center;gap:8px;padding:12px;background:rgba(8,17,11,.96);border-top:1px solid rgba(255,255,255,.08)}
+.card{width:108px;padding:8px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);cursor:pointer;transition:.15s}
+.card:hover{transform:translateY(-2px);background:rgba(255,255,255,.07)}
+.card.active{outline:2px solid rgba(95,218,115,.65);background:rgba(95,218,115,.08)}
+.thumb{height:58px;border-radius:10px;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center}
+.nm{margin-top:7px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.count{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(95,218,115,.18);font-size:12px}
+.hint{margin-top:4px;font-size:11px;color:rgba(255,255,255,.52);line-height:1.2}
+#result{position:fixed;top:56px;right:0;bottom:122px;width:520px;background:linear-gradient(180deg,rgba(8,16,10,.97),rgba(7,14,9,.99));border-left:1px solid rgba(255,255,255,.08);backdrop-filter:blur(16px);transform:translateX(0);transition:none;z-index:30;overflow:hidden;box-shadow:-24px 0 60px rgba(0,0,0,.35)}
+#result.on{transform:none}
+.panel{height:100%;padding:16px;display:grid;grid-template-rows:auto auto auto 1fr auto;gap:10px}
+.eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.40);font-weight:800}
+.grade{margin-top:4px;font-size:28px;line-height:1.02;font-weight:800;letter-spacing:-.04em}
+.body{margin-top:5px;font-size:12px;line-height:1.42;color:rgba(255,255,255,.84)}
+.section{margin-top:0;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.section h4{margin:0 0 6px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.48)}
+.scoregrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.scorechip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-size:11px;line-height:1.1;color:rgba(255,255,255,.72);min-height:46px}
+.scorechip b{margin-left:0;margin-top:5px;color:#fff;font-size:14px}
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+.info-card{padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:rgba(255,255,255,.035);min-height:0}
+.info-card.full{grid-column:1 / -1}
+@media (max-width:1200px){.arena{margin-right:420px}#result{width:420px}.side-ui{max-width:calc(100% - 460px)}.place-tip{max-width:calc(100% - 460px);left:calc(50% - 210px)}}
+@media (max-width:900px){.hide-sm{display:none}.arena{margin-right:0}#result{position:absolute;top:auto;right:0;bottom:0;width:100%;height:42%;max-width:none}.side-ui{max-width:calc(100% - 28px)}.place-tip{left:50%;max-width:calc(100% - 28px)}.grade{font-size:26px}.insight-grid{grid-template-columns:1fr}.scoregrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#resizer{
+  position:absolute;
+  left:0;
+  top:0;
+  bottom:0;
+  width:6px;
+  cursor:ew-resize;
+  background:transparent;
+}
+#resizer:hover{
+  background:rgba(255,255,255,0.1);
+}
+</style>
+
+</head>
+<body>
+<div class="app">
+  <div class="hud">
+    <div class="brand">re<em>wild</em></div>
+    <div class="chip">Valley health <b id="health">0%</b></div>
+    <div class="chip hide-sm">Wolves <b id="cw">0</b></div>
+    <div class="chip hide-sm">Elk <b id="ce">0</b></div>
+    <div class="chip hide-sm">Beavers <b id="cb">0</b></div>
+    <div class="chip hide-sm">Trees <b id="ct">0</b></div>
+    <div class="spacer"></div>
+    <button id="reset">Reset</button>
+    <button id="run" class="run">Run Simulation</button>
+  </div>
+  <div class="arena" id="arena">
+    <canvas id="world"></canvas>
+    <div id="tokens"></div>
+    <div class="side-ui">
+      <div class="yearbar" id="yearbar"></div>
+      <div class="narr" id="narr"></div>
+    </div>
+    <div class="place-tip" id="placeTip">Select a species below, then click anywhere on the field to place it.</div>
+    <div id="result"><div id="resizer"></div>
+      <div class="panel">
+        <div>
+          <div class="eyebrow">Simulation result</div>
+          <div class="grade" id="grade">Balanced ecosystem</div>
+          <div class="body" id="summary"></div>
+        </div>
+        <div class="section">
+          <h4>Ecosystem score</h4>
+          <div id="scoreBreakdown" class="scoregrid"></div>
+        </div>
+        <div class="insight-grid">
+          <div class="info-card">
+            <h4>What worked</h4>
+            <div class="body" id="good"></div>
+          </div>
+          <div class="info-card">
+            <h4>What failed</h4>
+            <div class="body" id="bad"></div>
+          </div>
+          <div class="info-card full">
+            <h4>Best next move</h4>
+            <div class="body" id="nextMove"></div>
+          </div>
+        </div>
+        <div></div>
+        <div></div>
+      </div>
+    </div>
+  </div>
+  <div class="dock" id="dock"></div>
+</div>
+
+<script>
+const SPECIES = [
+  {id:'wolf',name:'Wolf',hint:'Apex predator',w:64,h:44},
+  {id:'elk',name:'Elk',hint:'Primary grazer',w:60,h:56},
+  {id:'beaver',name:'Beaver',hint:'River engineer',w:60,h:50},
+  {id:'tree',name:'Trees',hint:'Riverbank anchor',w:42,h:64},
+  {id:'fish',name:'Fish',hint:'Cold-water species',w:54,h:32},
+  {id:'bird',name:'Bird',hint:'Returns with habitat',w:50,h:34},
+  {id:'human',name:'Human',hint:'Outside pressure',w:34,h:62}
+];
+
+const SVG = {
+  wolf:(w,h,c='#c8d8e8')=>`<svg width="${w}" height="${h}" viewBox="0 0 48 32"><ellipse cx="22" cy="20" rx="13" ry="8" fill="${c}"/><ellipse cx="36" cy="16" rx="8" ry="7" fill="${c}"/><ellipse cx="43" cy="18" rx="4" ry="3" fill="${c}"/><circle cx="44.5" cy="17.5" r="1.2" fill="#222"/><polygon points="31,10 33,4 37,10" fill="${c}"/><polygon points="37,10 39,4 42,10" fill="${c}"/><rect x="13" y="26" width="4" height="7" rx="2" fill="${c}"/><rect x="20" y="27" width="4" height="6" rx="2" fill="${c}"/><rect x="27" y="26" width="4" height="7" rx="2" fill="${c}"/><path d="M9 20 Q2 14 4 8" stroke="${c}" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="38.5" cy="14.5" r="1.5" fill="#f0e860"/><circle cx="38.5" cy="14.5" r=".8" fill="#111"/></svg>`,
+  elk:(w,h,c='#c8a060')=>`<svg width="${w}" height="${h}" viewBox="0 0 44 40"><ellipse cx="20" cy="26" rx="13" ry="9" fill="${c}"/><rect x="28" y="14" width="7" height="14" rx="3" fill="${c}"/><ellipse cx="33" cy="12" rx="6.5" ry="5.2" fill="${c}"/><circle cx="35" cy="11" r="1.1" fill="#222"/><path d="M30 6 L27 1 M31 7 L24 5 M32 6 L34 1 M34 7 L40 4" stroke="#8f6b3f" stroke-width="2" stroke-linecap="round"/><rect x="11" y="33" width="3.5" height="8" rx="1.5" fill="${c}"/><rect x="18" y="34" width="3.5" height="7" rx="1.5" fill="${c}"/><rect x="25" y="33" width="3.5" height="8" rx="1.5" fill="${c}"/><path d="M7 24 Q2 20 3 15" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/></svg>`,
+  beaver:(w,h,c='#9d6a46')=>`<svg width="${w}" height="${h}" viewBox="0 0 46 34"><ellipse cx="22" cy="19" rx="12" ry="9" fill="${c}"/><ellipse cx="34" cy="18" rx="7" ry="6" fill="${c}"/><ellipse cx="9" cy="24" rx="8" ry="5" fill="#6f472d"/><circle cx="36" cy="17" r="1.1" fill="#222"/><rect x="16" y="26" width="3" height="6" rx="1.5" fill="${c}"/><rect x="23" y="27" width="3" height="5" rx="1.5" fill="${c}"/><rect x="32" y="22" width="4" height="3" rx="1" fill="#f3d79a"/></svg>`,
+  tree:(w,h,c='#2d7a30')=>`<svg width="${w}" height="${h}" viewBox="0 0 32 48"><rect x="12" y="34" width="8" height="14" rx="2" fill="#6b4020"/><ellipse cx="16" cy="30" rx="14" ry="10" fill="${c}"/><ellipse cx="16" cy="22" rx="11" ry="9" fill="${c}"/><ellipse cx="16" cy="14" rx="8" ry="7" fill="#48a247"/><ellipse cx="16" cy="7" rx="5" ry="5" fill="#56b555"/></svg>`,
+  fish:(w,h,c='#6ec9f5')=>`<svg width="${w}" height="${h}" viewBox="0 0 56 28"><ellipse cx="24" cy="14" rx="16" ry="9" fill="${c}"/><polygon points="38,14 54,5 54,23" fill="#2c7fd8"/><circle cx="15.5" cy="12.5" r="1.8" fill="#173044"/></svg>`,
+  bird:(w,h,c='#d8c28a')=>`<svg width="${w}" height="${h}" viewBox="0 0 52 30"><path d="M4 19 Q14 6 26 14 Q38 2 48 12 Q38 11 28 18 Q18 24 4 19Z" fill="${c}"/><circle cx="30" cy="15" r="1.6" fill="#2a2010"/><path d="M35 16 L41 18 L35 20 Z" fill="#c78e2a"/></svg>`,
+  human:(w,h,c='#d8dbc8')=>`<svg width="${w}" height="${h}" viewBox="0 0 24 56"><circle cx="12" cy="8" r="6" fill="${c}"/><rect x="8" y="15" width="8" height="18" rx="4" fill="${c}"/><rect x="3" y="18" width="6" height="4" rx="2" fill="${c}"/><rect x="15" y="18" width="6" height="4" rx="2" fill="${c}"/><rect x="8" y="32" width="4" height="18" rx="2" fill="${c}"/><rect x="12" y="32" width="4" height="18" rx="2" fill="${c}"/><rect x="15" y="20" width="8" height="2.2" rx="1" fill="#8b5a2b"/></svg>`
+};
+
+const state = { selected:null, running:false, items:[], health:0 };
+const arena = document.getElementById('arena');
+const tokens = document.getElementById('tokens');
+const dock = document.getElementById('dock');
+const yearbar = document.getElementById('yearbar');
+const narr = document.getElementById('narr');
+const result = document.getElementById('result');
+const gradeEl = document.getElementById('grade');
+const summaryEl = document.getElementById('summary');
+const goodEl = document.getElementById('good');
+const badEl = document.getElementById('bad');
+const scoreBreakdownEl = document.getElementById('scoreBreakdown');
+const nextMoveEl = document.getElementById('nextMove');
+const healthEl = document.getElementById('health');
+const countEls = {
+  wolf: document.getElementById('cw'),
+  elk: document.getElementById('ce'),
+  beaver: document.getElementById('cb'),
+  tree: document.getElementById('ct')
+};
+
+function byId(id){ return SPECIES.find(s=>s.id===id); }
+function count(id){ return state.items.filter(x=>x.id===id).length; }
+
+function buildDock(){
+  dock.innerHTML='';
+  SPECIES.forEach(sp=>{
+    const el=document.createElement('div');
+    el.className='card';
+    el.dataset.id=sp.id;
+    el.innerHTML=`<div class="thumb">${SVG[sp.id](sp.w,sp.h)}</div><div class="nm"><span>${sp.name}</span><span class="count" id="count-${sp.id}">0</span></div><div class="hint">${sp.hint}</div>`;
+    el.addEventListener('click', ()=>{
+      document.querySelectorAll('.card').forEach(c=>c.classList.remove('active'));
+      state.selected=sp.id;
+      el.classList.add('active');
+      document.getElementById('placeTip').style.display='none';
+    });
+    dock.appendChild(el);
+  });
+}
+
+function calcHealth(){
+  const p = Object.fromEntries(SPECIES.map(s=>[s.id,count(s.id)]));
+  let s=0;
+  if(p.wolf>0){s+=18;if(p.elk>0)s+=12;} else if(p.elk>1)s-=10;
+  if(p.tree>0){s+=12;if(p.tree>2)s+=8;}
+  if(p.beaver>0){s+=12;if(p.tree>0)s+=10;}
+  if(p.fish>0){s+=8;if(p.beaver>0)s+=6;}
+  if(p.bird>0){s+=6;if(p.tree>0||p.fish>0)s+=6;}
+  if(p.human>0)s-=p.human*10;
+  if(p.wolf&&p.elk&&p.tree&&p.beaver)s+=16;
+  const total=Object.values(p).reduce((a,b)=>a+b,0);
+  if(total>16)s-=(total-16)*3;
+  return Math.max(0, Math.min(100, Math.round(s)));
+}
+
+function refresh(){
+  SPECIES.forEach(sp=>{
+    const n=count(sp.id);
+    const c=document.getElementById('count-'+sp.id);
+    if(c) c.textContent=n;
+    if(countEls[sp.id]) countEls[sp.id].textContent=n;
+    const card=dock.querySelector(`[data-id="${sp.id}"]`);
+    if(card){
+      card.style.opacity = 1;
+      card.style.pointerEvents = 'auto';
+    }
+  });
+  state.health = calcHealth();
+  healthEl.textContent = state.health + '%';
+}
+
+function place(spec, x, y){
+  const el=document.createElement('div');
+  el.className='token';
+  el.style.width=spec.w+'px';
+  el.style.height=spec.h+'px';
+  el.style.left=x+'px';
+  el.style.top=y+'px';
+  el.innerHTML=SVG[spec.id](spec.w,spec.h)+`<div class="remove">×</div>`;
+  const item={id:spec.id, x, y, el};
+  state.items.push(item);
+
+  let dragging=false, dx=0, dy=0;
+  el.addEventListener('pointerdown', e=>{
+    if(state.running) return;
+    dragging=true;
+    el.classList.add('dragging');
+    dx=e.clientX - item.x;
+    dy=e.clientY - item.y;
+    el.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  });
+  el.addEventListener('pointermove', e=>{
+    if(!dragging || state.running) return;
+    const r=arena.getBoundingClientRect();
+    item.x = Math.max(20, Math.min(r.width-20, e.clientX-r.left-dx));
+    item.y = Math.max(60, Math.min(r.height-20, e.clientY-r.top-dy));
+    el.style.left=item.x+'px';
+    el.style.top=item.y+'px';
+  });
+  el.addEventListener('pointerup', ()=>{
+    dragging=false;
+    el.classList.remove('dragging');
+  });
+  el.querySelector('.remove').addEventListener('click', e=>{
+    e.stopPropagation();
+    if(state.running) return;
+    state.items = state.items.filter(it=>it!==item);
+    el.remove();
+    refresh();
+  });
+
+  tokens.appendChild(el);
+  refresh();
+}
+
+arena.addEventListener('pointerdown', e=>{
+  if(state.running) return;
+  if(!state.selected) return;
+  if(e.target.closest('.token') || e.target.closest('#result') || e.target.closest('.side-ui')) return;
+  const spec=byId(state.selected);
+  if(!spec) return;
+  const r=arena.getBoundingClientRect();
+  place(spec, e.clientX-r.left, e.clientY-r.top);
+});
+
+document.getElementById('reset').addEventListener('click', ()=>{
+  state.running=false;
+  state.items.forEach(i=>i.el.remove());
+  state.items=[];
+  yearbar.classList.remove('on');
+  narr.classList.remove('on');
+  document.getElementById('placeTip').style.display='block';
+  document.getElementById('placeTip').textContent='Select a species below, then click anywhere on the field to place it.';
+  refresh();
+  drawWorld(state.health*.13);
+});
+
+function buildYearBar(){
+  const years=[1,5,10,15,25];
+  yearbar.innerHTML = years.map((y,i)=>`<div style="display:flex;align-items:center;gap:10px">${i?'<div style="width:18px;height:1px;background:rgba(255,255,255,.1)"></div>':''}<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div class="dot" id="dot-${i}"></div><div class="yl">yr ${y}</div></div></div>`).join('');
+}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+async function runSim(){
+  if(state.running || state.items.length===0) return;
+  state.running=true;
+  yearbar.classList.add('on');
+  narr.classList.add('on');
+
+  const target=calcHealth();
+  const withWolves = count('wolf')>0;
+  const stories = withWolves ? [
+    'The wolves return to Yellowstone after 70 years absent…',
+    'Elk begin to avoid the riverbanks. The fear alone changes the land…',
+    'Trees and shrubs take root where elk no longer linger…',
+    'Beavers reinforce the banks and the river turns visibly blue…',
+    target>70 ? 'Fish and birds return as the wider web fills in.' : 'Recovery starts, but some links are still missing.'
+  ] : [
+    'Elk move without pressure and the valley stays vulnerable…',
+    'Trees struggle to recover along the banks…',
+    'Without enough structure, the river stays weak…',
+    'Fish and birds fail to fully return…',
+    'The cascade never fully triggers.'
+  ];
+
+  for(let i=0;i<5;i++){
+    const dot=document.getElementById('dot-'+i);
+    if(dot) dot.classList.add('on');
+    narr.textContent=stories[i];
+    const from=state.health;
+    const to=Math.max(0, Math.min(100, target*(i+1)/5));
+    for(let k=0;k<16;k++){
+      drawWorld(from + (to-from)*(k/16));
+      await sleep(30);
+    }
+    moveTokens(i);
+    await sleep(800);
+  }
+
+  state.health=target;
+  refresh();
+  showResult();
+  state.running=false;
+}
+
+function moveTokens(step){
+  const r=arena.getBoundingClientRect();
+  state.items.forEach(it=>{
+    if(it.id==='wolf' && step>=1){ it.x=r.width*(.16+Math.random()*.18); it.y=r.height*(.68+Math.random()*.12); }
+    if(it.id==='elk' && step>=1 && count('wolf')>0){ it.x=r.width*(.22+Math.random()*.22); }
+    if(it.id==='beaver' && step>=3){ it.x=r.width*(.78+Math.random()*.08); it.y=r.height*(.78+Math.random()*.12); }
+    if(it.id==='fish' && step>=3){ it.x=r.width*(.66+Math.random()*.08); it.y=r.height*(.72+Math.random()*.20); }
+    if(it.id==='bird' && step>=4){ it.x=r.width*(.52+Math.random()*.22); it.y=r.height*(.26+Math.random()*.18); }
+    it.el.style.left=it.x+'px';
+    it.el.style.top=it.y+'px';
+  });
+}
+
+function showResult(){
+  const p = Object.fromEntries(SPECIES.map(s=>[s.id,count(s.id)]));
+  let grade='Ecosystem under strain';
+  if(state.health>=85) grade='Thriving ecosystem';
+  else if(state.health>=65) grade='Recovering ecosystem';
+  else if(state.health>=40) grade='Fragile balance';
+  else grade='Ecological collapse';
+
+  let summary='Some parts recovered, but the overall system stayed unstable.';
+  if(state.health>=85) summary='A strong Yellowstone-style cascade formed across the valley and river.';
+  else if(state.health>=65) summary='Recovery started, but a few links stayed weak.';
+  else if(state.health<40) summary='Too much pressure or mismatched numbers broke the cascade.';
+
+  const good=[], bad=[];
+  if(p.wolf>0 && p.elk>0) good.push('Wolves shaped elk movement.');
+  if(p.tree>=3) good.push('Trees strengthened banks.');
+  if(p.beaver>0) good.push('Beavers improved the river.');
+  if(p.fish>0) good.push('Fish extended river life.');
+  if(p.bird>0) good.push('Birds signaled habitat return.');
+  if(p.human===0) good.push('No human pressure.');
+  if(!good.length) good.push('Very few stabilizing forces were present.');
+
+  if(p.wolf===0) bad.push('No top predator.');
+  if(p.elk>6 && p.wolf===0) bad.push('Elk pressure stayed high.');
+  if(p.tree===0) bad.push('Too little woody growth.');
+  if(p.beaver===0) bad.push('No river engineer.');
+  if(p.fish===0) bad.push('River food web stayed shallow.');
+  if(p.bird===0) bad.push('Upper habitat layers stayed empty.');
+  if(p.human>0) bad.push('Humans added pressure.');
+  if(!bad.length) bad.push('No single collapse factor dominated.');
+
+  let nextMove = 'Change one variable and rerun.';
+  if(p.human>0) nextMove = 'Reduce humans first.';
+  else if(p.wolf===0) nextMove = 'Add wolves first.';
+  else if(p.tree<3) nextMove = 'Add more trees.';
+  else if(p.beaver===0) nextMove = 'Add beavers.';
+  else if(p.fish===0) nextMove = 'Add fish.';
+  else if(p.bird===0) nextMove = 'Add birds.';
+
+  gradeEl.textContent=grade;
+  summaryEl.textContent=summary;
+  scoreBreakdownEl.innerHTML = [
+    ['Wolves', p.wolf], ['Elk', p.elk], ['Beavers', p.beaver], ['Trees', p.tree],
+    ['Fish', p.fish], ['Birds', p.bird], ['Humans', p.human], ['Health', state.health + '%']
+  ].map(([label,val]) => `<div class="scorechip"><span>${label}</span><b>${val}</b></div>`).join('');
+  goodEl.textContent=good.join(' ');
+  badEl.textContent=bad.join(' ');
+  nextMoveEl.textContent=nextMove;
+  result.classList.add('on');
+}
+
+document.getElementById('run').addEventListener('click', runSim);
+const closeBtn=document.getElementById('closeRes'); if(closeBtn){ closeBtn.addEventListener('click', ()=>result.classList.remove('on')); }
+
+const world=document.getElementById('world');
+const ctx=world.getContext('2d');
+
+function resize(){
+  world.width=arena.clientWidth;
+  world.height=arena.clientHeight;
+  drawWorld(state.health*.13);
+}
+window.addEventListener('resize', resize);
+
+function lerp(a,b,t){return a+(b-a)*t}
+function hex2r(h){const x=h.replace('#','');return [parseInt(x.slice(0,2),16),parseInt(x.slice(2,4),16),parseInt(x.slice(4,6),16)]}
+function blend(c1,c2,t){const a=hex2r(c1),b=hex2r(c2);return `rgb(${~~lerp(a[0],b[0],t)},${~~lerp(a[1],b[1],t)},${~~lerp(a[2],b[2],t)})`}
+function mountain(points,w,h){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*h):ctx.moveTo(x*w,y*h));ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();}
+function drawWorld(h){
+  const t=Math.max(.18,Math.min(1,h/100)), W=world.width, H=world.height;
+  ctx.clearRect(0,0,W,H);
+  const sk=ctx.createLinearGradient(0,0,0,H*.45);
+  sk.addColorStop(0,blend('#12243a','#2b6eab',t));
+  sk.addColorStop(1,blend('#183046','#53a8cf',t));
+  ctx.fillStyle=sk; ctx.fillRect(0,0,W,H*.45);
+
+  ctx.fillStyle=blend('#1d3017','#29471e',t);
+  mountain([[0,.52],[.10,.28],[.22,.46],[.35,.20],[.48,.37],[.60,.15],[.72,.31],[.84,.12],[.95,.28],[1,.20]],W,H);
+  ctx.fillStyle=blend('#162611','#213918',t);
+  mountain([[0,.60],[.07,.46],[.17,.58],[.27,.44],[.39,.55],[.50,.42],[.61,.53],[.72,.40],[.83,.52],[.93,.41],[1,.50]],W,H);
+
+  const vg=ctx.createLinearGradient(0,H*.64,0,H);
+  vg.addColorStop(0,blend('#3e3b08','#698117',t));
+  vg.addColorStop(1,blend('#1b2207','#30470d',t));
+  ctx.fillStyle=vg;
+  ctx.beginPath();ctx.moveTo(0,H*.66);ctx.bezierCurveTo(W*.3,H*.64,W*.65,H*.69,W,H*.65);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+
+  const groundY = H * 0.66;
+  const riverCenter = W * 0.70;
+  const riverTopW = lerp(W * 0.115, W * 0.08, t);
+  const riverBottomW = riverTopW * 1.75;
+
+  // shape the banks first so the river sits inside the land instead of cutting through it
+  ctx.save();
+  ctx.fillStyle = blend('#4a4b11','#73851e',t);
+  ctx.beginPath();
+  ctx.moveTo(riverCenter - riverTopW * 1.55, groundY);
+  ctx.bezierCurveTo(
+    riverCenter - riverTopW * 1.28, H * 0.72,
+    riverCenter - riverBottomW * 0.86, H * 0.86,
+    riverCenter - riverBottomW * 0.62, H
+  );
+  ctx.lineTo(riverCenter - riverBottomW * 1.20, H);
+  ctx.bezierCurveTo(
+    riverCenter - riverBottomW * 1.42, H * 0.87,
+    riverCenter - riverTopW * 1.62, H * 0.73,
+    riverCenter - riverTopW * 1.82, groundY
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(riverCenter + riverTopW * 1.55, groundY);
+  ctx.bezierCurveTo(
+    riverCenter + riverTopW * 1.28, H * 0.72,
+    riverCenter + riverBottomW * 0.86, H * 0.86,
+    riverCenter + riverBottomW * 0.62, H
+  );
+  ctx.lineTo(riverCenter + riverBottomW * 1.20, H);
+  ctx.bezierCurveTo(
+    riverCenter + riverBottomW * 1.42, H * 0.87,
+    riverCenter + riverTopW * 1.62, H * 0.73,
+    riverCenter + riverTopW * 1.82, groundY
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // river fill begins exactly at the land line
+  const riverFill = ctx.createLinearGradient(riverCenter - riverBottomW, 0, riverCenter + riverBottomW, 0);
+  riverFill.addColorStop(0.00, 'rgba(45,120,210,0)');
+  riverFill.addColorStop(0.12, 'rgba(42,132,225,.76)');
+  riverFill.addColorStop(0.34, 'rgba(70,170,245,.95)');
+  riverFill.addColorStop(0.50, 'rgba(155,234,255,1)');
+  riverFill.addColorStop(0.66, 'rgba(70,170,245,.95)');
+  riverFill.addColorStop(0.88, 'rgba(42,132,225,.76)');
+  riverFill.addColorStop(1.00, 'rgba(45,120,210,0)');
+
+  ctx.fillStyle = riverFill;
+  ctx.beginPath();
+  ctx.moveTo(riverCenter - riverTopW * 0.92, groundY);
+  ctx.bezierCurveTo(
+    riverCenter - riverTopW * 1.04, H * 0.73,
+    riverCenter - riverBottomW * 0.62, H * 0.86,
+    riverCenter - riverBottomW * 0.42, H
+  );
+  ctx.lineTo(riverCenter + riverBottomW * 0.42, H);
+  ctx.bezierCurveTo(
+    riverCenter + riverBottomW * 0.62, H * 0.86,
+    riverCenter + riverTopW * 1.04, H * 0.73,
+    riverCenter + riverTopW * 0.92, groundY
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // inner glow and surface highlight
+  const riverGlow = ctx.createLinearGradient(riverCenter, groundY, riverCenter, H);
+  riverGlow.addColorStop(0, 'rgba(190,245,255,.18)');
+  riverGlow.addColorStop(.58, 'rgba(120,225,255,.24)');
+  riverGlow.addColorStop(1, 'rgba(120,225,255,.07)');
+  ctx.fillStyle = riverGlow;
+  ctx.beginPath();
+  ctx.moveTo(riverCenter - riverTopW * 0.16, groundY + H*0.01);
+  ctx.bezierCurveTo(
+    riverCenter - riverTopW * 0.18, H * 0.73,
+    riverCenter - riverBottomW * 0.05, H * 0.86,
+    riverCenter - riverBottomW * 0.02, H
+  );
+  ctx.lineTo(riverCenter + riverBottomW * 0.02, H);
+  ctx.bezierCurveTo(
+    riverCenter + riverBottomW * 0.05, H * 0.86,
+    riverCenter + riverTopW * 0.18, H * 0.73,
+    riverCenter + riverTopW * 0.16, groundY + H*0.01
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(205,245,255,.45)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(riverCenter, groundY + H*0.01);
+  ctx.bezierCurveTo(
+    riverCenter - riverTopW * 0.06, H * 0.73,
+    riverCenter + riverBottomW * 0.05, H * 0.86,
+    riverCenter, H * 0.98
+  );
+  ctx.stroke();
+
+  // soft bank highlights
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(riverCenter - riverTopW * 1.05, groundY);
+  ctx.bezierCurveTo(
+    riverCenter - riverTopW * 1.20, H * 0.73,
+    riverCenter - riverBottomW * 0.70, H * 0.87,
+    riverCenter - riverBottomW * 0.52, H
+  );
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(riverCenter + riverTopW * 1.05, groundY);
+  ctx.bezierCurveTo(
+    riverCenter + riverTopW * 1.20, H * 0.73,
+    riverCenter + riverBottomW * 0.70, H * 0.87,
+    riverCenter + riverBottomW * 0.52, H
+  );
+  ctx.stroke();
+  ctx.restore();
+}
+
+buildDock();
+buildYearBar();
+resize();
+refresh();
+
+// RESIZE LOGIC
+const resizer = document.getElementById('resizer');
+const panel = document.getElementById('result');
+
+let isResizing = false;
+
+resizer.addEventListener('mousedown', () => {
+  isResizing = true;
+  document.body.style.cursor = 'ew-resize';
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isResizing) return;
+  const newWidth = window.innerWidth - e.clientX;
+  if (newWidth > 300 && newWidth < 800) {
+    panel.style.width = newWidth + 'px';
+    document.querySelector('.arena').style.marginRight = newWidth + 'px';
+  }
+});
+
+document.addEventListener('mouseup', () => {
+  isResizing = false;
+  document.body.style.cursor = 'default';
+});
+</script>
+
+</body>
+</html>
